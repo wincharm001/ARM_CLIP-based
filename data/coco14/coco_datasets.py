@@ -130,7 +130,7 @@ class COCOSegDataset(Dataset):
         return img, mask
 
     def __len__(self):
-        return len(self.name_list) - 100
+        return len(self.name_list)
 
 
 class COCOStuffSegDataset(COCOSegDataset):

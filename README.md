@@ -1,63 +1,122 @@
 # Learning a Universal Attention Refinement Module for CLIP-based Open-Vocabulary Segmentation
 
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-1.12%2B-red)](https://pytorch.org/)
+Official PyTorch implementation of **ARM-CLIP** (Attention Refinement Module).
 
-Official PyTorch implementation of **"Learning a Universal Attention Refinement Module for CLIP-based Open-Vocabulary Segmentation"**.
+## Overview
 
-## 🎯 Overview
+ARM is a lightweight, plug-and-play post-processing module for CLIP-based open-vocabulary semantic segmentation. The CLIP backbone stays frozen. ARM extracts intermediate patch features from CLIP ViT layers, refines them with cross-attention and self-attention, and projects the refined visual features with the text embeddings to produce a residual segmentation map.
 
-Open-vocabulary segmentation aims to segment novel categories that are not seen during training. This project introduces an **Attention Refinement Module (ARM)** that significantly enhances CLIP-based open-vocabulary segmentation performance by effectively aggregating multi-level visual features from the CLIP encoder.
-
-## 📊 Datasets
-
-We evaluate our method on standard semantic segmentation benchmarks:
-
-| Dataset | Classes | Type | Download |
-|---------|---------|------|----------|
-| **PASCAL VOC 2012** | 21 (with background) | Indoor/Outdoor | [Official](http://host.robots.ox.ac.uk/pascal/VOC/voc2012/) |
-| **ADE20K** | 150 | Scene Parsing | [Official](https://groups.csail.mit.edu/vision/datasets/ADE20K/) |
-| **COCO 2014** | 81 (with background) | Instance/Semantic | [Official](https://cocodataset.org/#download) |
-| **PASCAL Context** | 59/60/459 | Scene Understanding | [Link](https://cs.stanford.edu/~roozbeh/pascal-context/) |
-| **COCO-Stuff** | 172 | Stuff Segmentation | [GitHub](https://github.com/nightrome/cocostuff) |
-| **ADE20K-847** | 847 | Fine-grained | [Official](https://groups.csail.mit.edu/vision/datasets/ADE20K/) |
-
-### Dataset Structure
-
-Organize datasets as follows:
+## Repository Structure
 
 ```
-data/
+model.py            # ARM-CLIP model
+train.py            # ARM training on COCO-Stuff
+test.py             # Benchmark evaluation (mIoU)
+inference.py        # Single-image inference
+config.py           # Dataset configurations and prompts
+data/               # Dataset classes, class lists and preprocessing scripts
+util/miou.py        # mIoU evaluation utility
+template/           # Text prompt templates
+pamr.py             # PAMR utility
+requirements.txt
+```
+
+## Installation
+
+```bash
+pip install -r requirements.txt
+```
+
+The OpenAI CLIP backbone (`ViT-B/16` or `ViT-L/14`) is loaded through `clip.load`. It is downloaded automatically on first use, or you can pass a local checkpoint with `--clip-path`.
+
+## Datasets
+
+Put the datasets under a directory (default: `./datasets`, or set `ARM_DATASET_ROOT`):
+
+```
+datasets/
 ├── VOCdevkit/
-│   └── VOC2012/
-│       ├── JPEGImages/
-│       ├── SegmentationClass/
-│       └── ImageSets/
+│   ├── VOC2012/
+│   └── VOC2010/
 ├── ADE20K/
-│   ├── images/
-│   └── annotations/
 ├── coco14/
-│   ├── images/
-│   └── annotations/
-└── ...
+└── stuff/
 ```
 
-Or modify `config.py` to update dataset paths according to your directory structure.
+The list files and class names are provided in `data/`. Some datasets require the Detectron2-style masks produced by the scripts in `data/*/prepare_*.py`. For example:
 
+```bash
+python data/voc/prepare_voc.py
+python data/coco14/prepare_object.py
+```
 
-## 🙏 Acknowledgements
+## Pre-trained Weights
 
-This project builds upon the following excellent open-source works:
+ARM-only weights for both CLIP backbones are hosted on Hugging Face:
 
-- **[CLIP](https://github.com/openai/CLIP)** - Contrastive Language-Image Pre-training by OpenAI
-- **[CLIPer](https://github.com/*****)** - CLIP-based segmentation framework
-- **[SCLIP](https://github.com/*****)** - Semantic CLIP segmentation approach
-- **[Cat-Seg](https://github.com/*****)** - Category-aware segmentation method
-- **[MaskCLIP](https://github.com/*****)** - CLIP-based mask prediction
+**https://huggingface.co/wincharm001/ARM_CLIP-based**
 
-We sincerely thank the authors for their contributions to the community.
+| Backbone | Checkpoint | ARM params | Context-59 mIoU |
+|---|---|---|---|
+| ViT-B/16 | `arm_clip_vit_b16.pth` | 9.99M | 50.66 |
+| ViT-L/14 | `arm_clip_vit_l14.pth` | 21.80M | 50.79 |
 
-## ⚠️ Code Release Note
+The checkpoints contain only the ARM parameters (`alpha`, `mid_mlp.*`, `refinement.*`), and can be loaded on top of the frozen OpenAI CLIP backbone:
 
-The complete source code and pre-trained weights will be released upon official acceptance of the paper. Stay tuned for updates!
+```python
+from model import ARMCLIP
+
+model = ARMCLIP("ViT-B/16", device="cuda")
+model.load_arm_weights("arm_clip_vit_b16.pth")
+```
+
+## Training
+
+Train ARM on COCO-Stuff while keeping CLIP frozen:
+
+```bash
+python train.py \
+  --backbone ViT-B/16 \
+  --dataset stuff \
+  --data-root ./datasets \
+  --epochs 5 \
+  --batch-size 4 \
+  --output outputs/arm_clip_vit_b16.pth
+```
+
+The best checkpoint (selected on the COCO-Stuff validation split) is saved in ARM-only format.
+
+## Evaluation
+
+Evaluate a checkpoint on a benchmark dataset:
+
+```bash
+python test.py \
+  --backbone ViT-B/16 \
+  --checkpoint arm_clip_vit_b16.pth \
+  --dataset context59 \
+  --data-root ./datasets
+```
+
+Supported `--dataset` values: `context59`, `context60`, `context459`, `voc2012`, `voc2012_bg`, `ade150`, `coco2014`.
+
+## Single-Image Inference
+
+```bash
+python inference.py \
+  --backbone ViT-B/16 \
+  --checkpoint arm_clip_vit_b16.pth \
+  --image demo.jpg \
+  --classes data/voc/cls_context60.txt \
+  --output prediction.png
+```
+
+The class file format is: first line is the background prompt, following lines are foreground class names. The saved `.npy` mask uses `0` for background and `1..N` for the foreground classes in file order (a `.png` is also written when `N < 255`).
+
+## Acknowledgements
+
+This project builds on [OpenAI CLIP](https://github.com/openai/CLIP) and related CLIP-based open-vocabulary segmentation work. We thank the authors of those open-source projects.
+
+## License
+
+MIT License. See [LICENSE](LICENSE).

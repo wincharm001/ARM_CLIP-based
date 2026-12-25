@@ -1,155 +1,126 @@
+"""Dataset and training configuration for ARM-CLIP."""
+
 import os
 
-# 基础配置
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(REPO_ROOT, "data")
+DEFAULT_DATA_ROOT = os.environ.get(
+    "ARM_DATASET_ROOT", os.path.join(REPO_ROOT, "datasets")
+)
+
 BASE_CONFIG = {
     "learning_rate": 1e-4,
     "weight_decay": 1e-3,
     "batch_size": 4,
-    "epochs": 10,
-    "save_interval": 100,
-    "data_dir": "./data",
-    "output_dir": "./outputs",
+    "epochs": 5,
     "num_workers": 4,
     "image_size": 224,
 }
 
-
-VOC_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "VOC",
-    "voc_root": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2012",
-    "train_list": "/root/data1/clip_2026-top/data/voc/train.txt",
-    "val_list": "/root/data1/clip_2026-top/data/voc/val.txt",
-    "label_dir": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2012/annotations_detectron2/val",
+THRESHOLD_MAP = {
+    "voc2012": (0.001, 0.0),
+    "voc2012_bg": (0.6, 0.7),
+    "context59": (0.3, 0.3),
+    "context60": (0.45, 0.45),
+    "context459": (0.3, 0.3),
+    "ade847": (0.3, 0.3),
+    "ade150": (0.3, 0.3),
+    "coco2014": (0.3, 0.3),
+    "stuff": (0.1, 0.1),
 }
 
-VOC_BG_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "VOC",
-    "voc_root": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2012",
-    "train_list": "/root/data1/clip_2026-top/data/voc/train.txt",
-    "val_list": "/root/data1/clip_2026-top/data/voc/val.txt",
-    "label_dir": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2012/annotations_detectron2_bg/val",
-}
-
-VOC_59_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "Context59",
-    "voc_root": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2010",
-    "train_list": "/root/data1/clip_2026-top/data/voc/train.txt",
-    "val_list": "/root/data1/clip_2026-top/data/voc/context_val.txt",
-    "label_dir": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2010/annotations_detectron2/pc59_val",
-}
-
-VOC_60_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "Context60",
-    "voc_root": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2010",
-    "train_list": "/root/data1/clip_2026-top/data/voc/train.txt",
-    "val_list": "/root/data1/clip_2026-top/data/voc/context_val.txt",
-    "label_dir": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2010/annotations_detectron2/pc60_val",
-}
-
-VOC_459_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "Context459",
-    "voc_root": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2010",
-    "train_list": "/root/data1/clip_2026-top/data/voc/train.txt",
-    "val_list": "/root/data1/clip_2026-top/data/voc/context_val.txt",
-    "label_dir": "/root/data1/semantic_seg_dataset/VOCdevkit/VOC2010/annotations_detectron2/pc459_val",
+IGNORE_MAP = {
+    "voc2012": [255],
+    "voc2012_bg": [255],
+    "ade150": [150, 255],
+    "coco2014": [255],
+    "stuff": [255],
+    "context59": [255],
+    "context60": [255],
+    "context459": [460],
+    "ade847": [65535],
 }
 
 
-COCO_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "COCO",
-    "coco_root": "/root/data1/semantic_seg_dataset/coco14",
-    "train_list": "train_5k.txt",
-    "val_list": "/root/data1/cliper.code-master/data/coco14/val_5k.txt",
-    "label_dir": "annotations_detectron2",
-}
+def get_config(dataset_name, data_root=None, **overrides):
+    """Return the dataset configuration for `dataset_name`.
 
-
-ADE_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "ADE150",
-    "ade_root": "/root/data1/semantic_seg_dataset/ADE20K",
-    "train_list": "train.txt",
-    "val_list": "/root/data1/cliper.code-master/data/ade/ade_val.txt",
-    "label_dir": "annotations_v1",
-}
-
-ADE_847_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "ADE847",
-    "ade_root": "/root/data1/semantic_seg_dataset/ADE20K_2021_17_01",
-    "train_list": "train.txt",
-    "val_list": "/root/data1/cliper.code-master/data/ade/ade_val.txt",
-    "label_dir": "annotations_v1",
-}
-
-STUFF_CONFIG = {
-    **BASE_CONFIG,
-    "dataset": "STUFF",
-    "stuff_root": "/root/data1/semantic_seg_dataset/stuff",
-    "train_list": "/root/data1/clip_2026-top/data/coco14/train_list_stuff.txt",
-    "val_list": "/root/data1/clip_2026-top/data/coco14/val_list_stuff.txt",
-    "label_dir": "annotations",
-}
-
-
-def get_config(dataset_name="voc2012", custom_config=None):
-
-    if dataset_name == "voc2012":
-        config = VOC_CONFIG.copy()
-    elif dataset_name == "voc2012_bg":
-        config = VOC_BG_CONFIG.copy()
-    elif dataset_name == "coco2014":
-        config = COCO_CONFIG.copy()
-    elif dataset_name == "ade150":
-        config = ADE_CONFIG.copy()
+    `data_root` should contain VOCdevkit/, ADE20K/, coco14/ and stuff/.
+    """
+    root = data_root or DEFAULT_DATA_ROOT
+    if dataset_name in ("voc2012", "voc2012_bg"):
+        voc_root = os.path.join(root, "VOCdevkit", "VOC2012")
+        config = {
+            **BASE_CONFIG,
+            "dataset": dataset_name,
+            "num_classes": 20,
+            "voc_root": voc_root,
+            "train_list": os.path.join(DATA_DIR, "voc", "train.txt"),
+            "val_list": os.path.join(DATA_DIR, "voc", "val.txt"),
+            "label_dir": os.path.join(
+                voc_root,
+                "annotations_detectron2_bg" if dataset_name == "voc2012_bg" else "annotations_detectron2",
+                "val",
+            ),
+        }
+    elif dataset_name in ("context59", "context60", "context459"):
+        voc_root = os.path.join(root, "VOCdevkit", "VOC2010")
+        num_classes = {"context59": 59, "context60": 60, "context459": 459}[dataset_name]
+        config = {
+            **BASE_CONFIG,
+            "dataset": dataset_name,
+            "num_classes": num_classes,
+            "voc_root": voc_root,
+            "train_list": os.path.join(DATA_DIR, "voc", "train.txt"),
+            "val_list": os.path.join(DATA_DIR, "voc", "context_val.txt"),
+            "label_dir": os.path.join(
+                voc_root, "annotations_detectron2", f"pc{num_classes}_val"
+            ),
+        }
     elif dataset_name == "stuff":
-        config = STUFF_CONFIG.copy()
-    elif dataset_name == "context59":
-        config = VOC_59_CONFIG.copy()
-    elif dataset_name == "context60":
-        config = VOC_60_CONFIG.copy()
-    elif dataset_name == "context459":
-        config = VOC_459_CONFIG.copy()
-    elif dataset_name == "ade847":
-        config = ADE_847_CONFIG.copy()
+        config = {
+            **BASE_CONFIG,
+            "dataset": "STUFF",
+            "num_classes": 171,
+            "stuff_root": os.path.join(root, "stuff"),
+            "train_list": os.path.join(DATA_DIR, "coco14", "train_list_stuff.txt"),
+            "val_list": os.path.join(DATA_DIR, "coco14", "val_list_stuff.txt"),
+            "label_dir": "annotations",
+        }
+    elif dataset_name == "coco2014":
+        config = {
+            **BASE_CONFIG,
+            "dataset": "COCO",
+            "num_classes": 80,
+            "coco_root": os.path.join(root, "coco14"),
+            "train_list": os.path.join(DATA_DIR, "coco14", "val_5k.txt"),
+            "val_list": os.path.join(DATA_DIR, "coco14", "val_5k.txt"),
+            "label_dir": "annotations_detectron2",
+        }
+    elif dataset_name in ("ade150", "ade847"):
+        if dataset_name == "ade150":
+            ade_root = os.path.join(root, "ADE20K")
+            num_classes = 150
+        else:
+            ade_root = os.path.join(root, "ADE20K_2021_17_01")
+            num_classes = 847
+        config = {
+            **BASE_CONFIG,
+            "dataset": dataset_name,
+            "num_classes": num_classes,
+            "ade_root": ade_root,
+            "train_list": os.path.join(DATA_DIR, "ade", "ade_val.txt"),
+            "val_list": os.path.join(DATA_DIR, "ade", "ade_val.txt"),
+            "label_dir": "annotations_v1",
+        }
     else:
-        raise ValueError(f"{dataset_name}")
+        raise ValueError(f"Unsupported dataset: {dataset_name}")
 
-
-    if custom_config:
-        config.update(custom_config)
-
+    config.update(overrides)
     return config
 
 
-def print_config(config):
-    """打印配置信息"""
-    print("=" * 50)
-    print("配置信息")
-    print("=" * 50)
-
-    print(f"数据集: {config.get('dataset', 'Unknown')}")
-    print(f"CLIP模型: {config.get('clip_model', 'Unknown')}")
-    print(f"查询向量数量: {config.get('num_queries', 'Unknown')}")
-    print(f"总类别数: {config.get('num_classes', 'Unknown')}")
-    print(f"批次大小: {config.get('batch_size', 'Unknown')}")
-    print(f"训练轮数: {config.get('epochs', 'Unknown')}")
-    print(f"学习率: {config.get('learning_rate', 'Unknown')}")
-    print(f"图像尺寸: {config.get('image_size', 'Unknown')}")
-    print("=" * 50)
-
-
-if __name__ == "__main__":
-    voc_config = get_config("VOC")
-    print_config(voc_config)
-    coco_config = get_config("COCO")
-    print_config(coco_config)
-    custom_config = {"batch_size": 8, "learning_rate": 2e-4, "epochs": 50}
-    voc_custom = get_config("VOC", custom_config=custom_config)
-    print_config(voc_custom)
+def load_templates(path=None):
+    path = path or os.path.join(REPO_ROOT, "template", "openai_template.txt")
+    with open(path, "r") as f:
+        return [line.strip() for line in f if line.strip()]

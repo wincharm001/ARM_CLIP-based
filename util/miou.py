@@ -1,6 +1,5 @@
 import numpy as np
 import torch
-from texttable import Texttable
 
 
 class ShowSegmentResult:
@@ -58,12 +57,14 @@ class ShowSegmentResult:
         self.hist += self._fast_hist(label_true_flat, label_pred_flat, self.num_classes, self.num_bg_classes)
 
     def calculate(self):
-        acc = np.diag(self.hist).sum() / self.hist.sum()
-        _acc_cls = np.diag(self.hist) / self.hist.sum(axis=1)
-        acc_cls = np.nanmean(_acc_cls)
-        iu = np.diag(self.hist) / (self.hist.sum(axis=1) + self.hist.sum(axis=0) - np.diag(self.hist))
-        valid = self.hist.sum(axis=1) > 0
-        mean_iu = np.nanmean(iu[valid])
+        diag = np.diag(self.hist)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            acc = diag.sum() / self.hist.sum()
+            _acc_cls = diag / self.hist.sum(axis=1)
+            acc_cls = np.nanmean(_acc_cls)
+            iu = diag / (self.hist.sum(axis=1) + self.hist.sum(axis=0) - diag)
+            valid = self.hist.sum(axis=1) > 0
+            mean_iu = np.nanmean(iu[valid])
         cls_iu = dict(zip(range(self.num_classes), iu))
 
         self.result = {"pAcc": acc, "mAcc": acc_cls, "mIoU": mean_iu, "IoU": cls_iu}
