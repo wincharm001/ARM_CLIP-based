@@ -54,7 +54,7 @@ python data/coco14/prepare_object.py
 
 ARM-only weights for both CLIP backbones are hosted on Hugging Face:
 
-**https://huggingface.co/wincharm001/ARM_CLIP-based**
+**https://huggingface.co/wincharm/ARM_CLIP-based**
 
 | Backbone | Checkpoint | ARM params | Context-59 mIoU |
 |---|---|---|---|
