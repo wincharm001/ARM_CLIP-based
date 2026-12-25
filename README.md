@@ -100,6 +100,21 @@ python test.py \
 
 Supported `--dataset` values: `context59`, `context60`, `context459`, `voc2012`, `voc2012_bg`, `ade150`, `ade847`, `coco2014`.
 
+## Results
+
+Zero-shot evaluation of the released ARM weights (mIoU, %):
+
+| Dataset | ViT-B/16 | ViT-L/14 |
+|---|---:|---:|
+| Context-59 | 50.66 | 50.79 |
+| Context-60 | 44.82 | 46.30 |
+| Context-459 | 9.28 | 10.06 |
+| VOC-20 (`voc2012`) | 89.80 | 92.56 |
+| VOC-21 (`voc2012_bg`) | 70.87 | 71.65 |
+| ADE-150 | 16.84 | 18.24 |
+| ADE-847 | 2.97 | 3.00 |
+| COCO-Object | 63.89 | 68.67 |
+
 ## Single-Image Inference
 
 ```bash
