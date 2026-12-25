@@ -20,7 +20,7 @@ def parse_args():
     parser.add_argument(
         "--dataset",
         default="context59",
-        choices=["context59", "context60", "context459", "voc2012", "voc2012_bg", "ade150", "coco2014"],
+        choices=["context59", "context60", "context459", "voc2012", "voc2012_bg", "ade150", "ade847", "coco2014"],
     )
     parser.add_argument("--data-root", default=None)
     parser.add_argument("--val-list", default=None)

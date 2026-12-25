@@ -98,7 +98,7 @@ python test.py \
   --data-root ./datasets
 ```
 
-Supported `--dataset` values: `context59`, `context60`, `context459`, `voc2012`, `voc2012_bg`, `ade150`, `coco2014`.
+Supported `--dataset` values: `context59`, `context60`, `context459`, `voc2012`, `voc2012_bg`, `ade150`, `ade847`, `coco2014`.
 
 ## Single-Image Inference
 
